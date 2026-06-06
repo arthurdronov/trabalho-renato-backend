@@ -86,6 +86,7 @@ async function registerVerify(req, reply) {
   }
 
   if (!verification.verified || !verification.registrationInfo) {
+    console.log('REG INFO:', JSON.stringify(verification.registrationInfo, (k,v) => v instanceof Uint8Array ? '[Uint8Array]' : v, 2));
     return reply.status(400).send({ error: 'Verificação não confirmada.' });
   }
 
@@ -97,6 +98,7 @@ async function registerVerify(req, reply) {
     counter:   regInfo.credentialCounter,
   };
 
+  console.log("CRED:", JSON.stringify(cred, (k,v) => v instanceof Uint8Array ? "[Uint8Array]" : v, 2));
   // Marca challenge como usado
   db.prepare('UPDATE webauthn_challenges SET used = 1 WHERE id = ?').run(row.id);
 
@@ -112,9 +114,9 @@ async function registerVerify(req, reply) {
       VALUES (?, ?, ?, ?)
     `).run(
       result.lastInsertRowid,
-      Buffer.from(cred.id).toString('base64url'),
+      cred.id,
       Buffer.from(cred.publicKey).toString('base64'),
-      cred.counter
+      cred.counter ?? 0
     );
 
     return result.lastInsertRowid;
@@ -196,9 +198,9 @@ async function loginVerify(req, reply) {
       expectedOrigin: ORIGIN,
       expectedRPID: RP_ID,
       requireUserVerification: true,
-      credential: {
-        id: credRow.cred_id,
-        publicKey: Buffer.from(credRow.public_key, 'base64'),
+      authenticator: {
+        credentialID: credRow.cred_id,
+        credentialPublicKey: Buffer.from(credRow.public_key, 'base64'),
         counter: credRow.counter,
         transports: ['internal'],
       },
@@ -211,7 +213,7 @@ async function loginVerify(req, reply) {
 
   // Atualiza o counter (proteção anti-replay)
   db.prepare('UPDATE webauthn_credentials SET counter = ? WHERE id = ?')
-    .run(verification.authenticationInfo.newCounter, credRow.id);
+    .run(verification.authenticationInfo?.newCounter ?? 0, credRow.id);
   db.prepare('UPDATE webauthn_challenges SET used = 1 WHERE id = ?').run(row.id);
 
   const token = req.server.jwt.sign(
