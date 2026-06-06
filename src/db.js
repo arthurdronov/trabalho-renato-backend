@@ -1,5 +1,6 @@
 const Database = require('better-sqlite3');
 const path = require('path');
+const { genAddress } = require('./helpers');
 
 const DB_PATH = path.join(__dirname, '..', 'chainwallet.db');
 
@@ -69,11 +70,6 @@ function setupTables() {
       VALUES ('Demo Friend', 'demo@chainwallet.io', ?, 2000)
     `).run(genAddress());
   }
-}
-
-function genAddress() {
-  const h = '0123456789abcdef';
-  return '0x' + Array.from({ length: 40 }, () => h[Math.floor(Math.random() * 16)]).join('');
 }
 
 module.exports = { getDb };
