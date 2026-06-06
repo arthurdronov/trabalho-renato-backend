@@ -89,7 +89,13 @@ async function registerVerify(req, reply) {
     return reply.status(400).send({ error: 'Verificação não confirmada.' });
   }
 
-  const { credential: cred } = verification.registrationInfo;
+  // Compatível com @simplewebauthn/server v10+
+  const regInfo = verification.registrationInfo;
+  const cred = regInfo.credential ?? {
+    id:        regInfo.credentialID,
+    publicKey: regInfo.credentialPublicKey,
+    counter:   regInfo.credentialCounter,
+  };
 
   // Marca challenge como usado
   db.prepare('UPDATE webauthn_challenges SET used = 1 WHERE id = ?').run(row.id);
